@@ -1,7 +1,7 @@
 // Separate cache: this worker never touches Bloom's cache.
-const CACHE='nest-app-v1.0.0';
+const CACHE='nest-app-v1.0.1';
 const ASSETS=['./','./index.html','./styles.css','./core.mjs','./app.mjs','./sync.mjs','./config.mjs','./manifest.webmanifest','./icon192.png','./icon512.png'];
-self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS)).then(()=>self.skipWaiting())));
+self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS.map(asset=>new Request(asset,{cache:"reload"})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('nest-app-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',event=>{
   const req=event.request;

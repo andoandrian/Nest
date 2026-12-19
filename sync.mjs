@@ -2,7 +2,7 @@ import {CLOUD_URL,CLOUD_KEY,TABLE} from './config.mjs';
 import {mergeData,canonical,validateData} from './core.mjs';
 const SESSION='nest-cloud-session-v1',OWNER='nest-cloud-owner-v1';
 export class NestCloud{
-  constructor({getData,onData,onStatus,storage=localStorage,fetcher=fetch}){
+  constructor({getData,onData,onStatus,storage=localStorage,fetcher=(...args)=>globalThis.fetch(...args)}){
     this.getData=getData;this.onData=onData;this.onStatus=onStatus;this.storage=storage;this.fetcher=fetcher;this.busy=false;this.again=false;
     try{this.session=JSON.parse(storage.getItem(SESSION)||'null')}catch{this.session=null}
     try{this.owner=storage.getItem(OWNER)||null}catch{this.owner=null;this.session=null}this.status=this.session?'Connecté · en attente de synchronisation':'Non connecté · données sur cet appareil';
@@ -14,7 +14,11 @@ export class NestCloud{
     if(token)headers.Authorization='Bearer '+token;
     if(prefer)headers.Prefer=prefer;
     let res=await this.fetcher(CLOUD_URL+path,{method,headers,...(body===undefined?{}:{body:JSON.stringify(body)})});
-    if(!res.ok){let err=new Error('HTTP '+res.status);err.status=res.status;throw err}
+    if(!res.ok){
+      let err=new Error('HTTP '+res.status);err.status=res.status;
+      try{let details=await res.json();if(typeof details.error_code==='string'&&/^[a-z0-9_]{1,80}$/.test(details.error_code))err.code=details.error_code}catch{}
+      throw err
+    }
     let raw=await res.text();return raw?JSON.parse(raw):null;
   }
   store(session){this.session=session;this.storage.setItem(SESSION,JSON.stringify(session))}

@@ -85,7 +85,7 @@ function renderSaving(){
   section('Objectif',link('Modifier','settings'))+savingsCard(m.ledger)+section('Comptes d’épargne')+'<div class="card">'+(x.saving.length?x.saving.map(a=>accountRow(a,m.ledger)).join(''):empty('Sélectionne les comptes d’épargne dans les paramètres.'))+'</div>'
 }
 function renderNotes(){let n=C.notes(state);return section('Mes notes',btn('+ Nouvelle note','new-note','primary'))+'<div class="stack">'+(n.length?n.map(x=>'<div class="card"><button class="note-card" data-action="edit-note" data-id="'+E(x.id||x.key.slice(5))+'"><div class="name">'+E(x.title||'Sans titre')+'</div><div class="note-body">'+E(x.text||'Note vide')+'</div></button></div>').join(''):'<div class="card pad"><h3>Ton espace de notes</h3><p class="help">Garde ici tes prix de référence, tes listes et tes informations utiles, indépendamment du budget.</p>'+btn('Créer une note','new-note','primary wide')+'</div>')+'</div>'}
-function syncPanel(){return '<div class="form-card"><h3>Synchronisation entre appareils</h3><p class="status-line" id="sync-status">'+E(cloud.status)+'</p>'+(cloud.connected?'<div class="actions">'+btn('Synchroniser','sync','primary')+btn('Déconnecter','logout')+'</div>':'<form id="login-form" class="fields"><label class="field"><span>E-mail</span><input name="email" type="email" autocomplete="username" required></label><label class="field"><span>Mot de passe</span><input name="password" type="password" autocomplete="current-password" required></label><div class="form-error" id="login-error" role="alert" hidden></div><button class="btn primary wide" type="submit">Connecter mon compte</button></form>')+'<p class="help">Utilise le même compte que Bloom après avoir créé la table Nest. Aucune connexion bancaire. En mode local, exporte régulièrement une sauvegarde.</p></div>'}
+function syncPanel(){return '<div class="form-card"><h3>Synchronisation entre appareils</h3><p class="status-line" id="sync-status">'+E(cloud.status)+'</p>'+(cloud.connected?'<div class="actions">'+btn('Synchroniser','sync','primary')+btn('Déconnecter','logout')+'</div>':'<form id="login-form" class="fields"><label class="field"><span>E-mail</span><input name="email" type="email" autocomplete="username" required></label><label class="field"><span>Mot de passe</span><input name="password" type="password" autocomplete="current-password" required></label><div class="form-error" id="login-error" role="alert" hidden></div><button class="btn primary wide" type="submit">Connecter mon compte</button></form>')+'<p class="help">Utilise le compte Nest partagé après avoir créé la table Nest dans Supabase. Aucune connexion bancaire. En mode local, exporte régulièrement une sauvegarde. · Version 1.0.1</p></div>'}
 function usedAccount(id){return C.items(state).some(t=>t.account===id||t.toAccount===id)}
 function renderSettings(){
   let s=sets();
@@ -240,7 +240,16 @@ document.addEventListener('submit',async e=>{
   if(f.id==='login-form'){
     let error=$('#login-error'),button=f.querySelector('button[type=submit]');button.disabled=true;error.hidden=true;
     try{await cloud.login(String(fd.get('email')),String(fd.get('password')));render();notify('Compte connecté')}
-    catch(err){error.textContent=err.message?.startsWith('Cet appareil')?err.message:'Connexion impossible. Vérifie les identifiants et Internet.';error.hidden=false;button.disabled=false}
+    catch(err){
+      let msg='Connexion impossible. Réessaie ou vérifie Internet.';
+      if(err.message?.startsWith('Cet appareil'))msg=err.message;
+      else if(err.code==='invalid_credentials')msg='Adresse e-mail ou mot de passe incorrect (invalid_credentials).';
+      else if(err.code==='email_not_confirmed')msg='Adresse e-mail non confirmée (email_not_confirmed).';
+      else if(err.status===429)msg='Trop de tentatives. Réessaie plus tard (HTTP 429).';
+      else if(err.status)msg='Connexion refusée (HTTP '+err.status+(err.code?' · '+err.code:'')+').';
+      else if(err instanceof TypeError)msg='Connexion au serveur impossible. Vérifie Internet (erreur réseau).';
+      error.textContent=msg;error.hidden=false;button.disabled=false
+    }
   }
 });
 $('#import-file').addEventListener('change',async e=>{
